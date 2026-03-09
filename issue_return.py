@@ -8,31 +8,80 @@ def issue_book(frame):
     for w in frame.winfo_children():
         w.destroy()
 
-    tk.Label(frame,text="Issue Book",font=("Arial",18)).pack()
+    frame.configure(bg="#ecf0f1")
 
-    book=tk.Entry(frame)
-    book.pack()
+    tk.Label(
+        frame,
+        text="Issue Book",
+        font=("Arial",20,"bold"),
+        bg="#ecf0f1"
+    ).pack(pady=20)
 
-    student=tk.Entry(frame)
-    student.pack()
+    form = tk.Frame(frame, bg="#ecf0f1")
+    form.pack(pady=10)
+
+    # Book Name
+    tk.Label(form,text="Book Name",bg="#ecf0f1").grid(row=0,column=0,padx=10,pady=5)
+    book=tk.Entry(form,width=30)
+    book.grid(row=0,column=1,padx=10,pady=5)
+
+    # Student Name
+    tk.Label(form,text="Student Name",bg="#ecf0f1").grid(row=1,column=0,padx=10,pady=5)
+    student=tk.Entry(form,width=30)
+    student.grid(row=1,column=1,padx=10,pady=5)
 
     def issue():
-        cursor.execute("SELECT quantity FROM books WHERE name=?",(book.get(),))
-        result=cursor.fetchone()
 
-        if result and result[0]>0:
+        book_name = book.get()
+        student_name = student.get()
 
-            cursor.execute(
-                "UPDATE books SET quantity=quantity-1 WHERE name=?",
-                (book.get(),)
+        if book_name == "" or student_name == "":
+            messagebox.showerror("Error","Please fill all fields")
+            return
+
+        cursor.execute(
+            "SELECT quantity FROM books WHERE name=?",
+            (book_name,)
+        )
+
+        result = cursor.fetchone()
+
+        if result is None:
+            messagebox.showerror("Error","Book not found")
+            return
+
+        if result[0] <= 0:
+            messagebox.showwarning("Unavailable","Book out of stock")
+            return
+
+        # Reduce quantity
+        cursor.execute(
+            "UPDATE books SET quantity=quantity-1 WHERE name=?",
+            (book_name,)
+        )
+
+        # Add issued record
+        cursor.execute(
+            "INSERT INTO issued_books(book,student,issue_date) VALUES(?,?,?)",
+            (
+                book_name,
+                student_name,
+                datetime.now().strftime("%Y-%m-%d")
             )
+        )
 
-            cursor.execute(
-                "INSERT INTO issued_books(book,student,issue_date) VALUES(?,?,?)",
-                (book.get(),student.get(),datetime.now().strftime("%Y-%m-%d"))
-            )
+        conn.commit()
 
-            conn.commit()
-            messagebox.showinfo("Success","Book Issued")
+        messagebox.showinfo("Success","Book Issued Successfully")
 
-    tk.Button(frame,text="Issue",command=issue).pack()
+        book.delete(0, tk.END)
+        student.delete(0, tk.END)
+
+    tk.Button(
+        frame,
+        text="Issue Book",
+        bg="#3498db",
+        fg="white",
+        font=("Arial",11,"bold"),
+        command=issue
+    ).pack(pady=20)
